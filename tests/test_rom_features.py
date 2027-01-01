@@ -169,7 +169,6 @@ static std::vector<std::uint8_t> makeSyntheticStock(std::size_t romSize,
                                                     const rom_features::MapSwitchingProfile *ms) {
     std::vector<std::uint8_t> rom(romSize, 0xFFu);
     std::memcpy(rom.data() + 0x20040, calId.data(), calId.size());
-    std::memcpy(rom.data() + 0x802A, calId.data(), calId.size());
 
     auto writeCalls = [&](const rom_features::CodeParts &p) {
         for (const auto &c : p.calls) std::memcpy(rom.data() + c.at, c.factory.data(), c.factory.size());
@@ -211,7 +210,8 @@ int main(int argc, char **argv) {
     const std::string dir = argv[1];
 
     // 1. Verify SHA-256 against NIST vectors.
-    assert(rom_features::detail::sha256Hex(nullptr, 0) ==
+    const std::uint8_t emptyByte = 0;
+    assert(rom_features::detail::sha256Hex(&emptyByte, 0) ==
            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
     const std::uint8_t abc[3] = {'a', 'b', 'c'};
     assert(rom_features::detail::sha256Hex(abc, 3) ==
@@ -317,9 +317,10 @@ int main(int argc, char **argv) {
     {
         auto testCat = cat;
         auto *dl = const_cast<rom_features::DamLightProfile *>(testCat.damLightFor("LF75200S"));
+        auto *lc = const_cast<rom_features::LaunchCodeProfile *>(testCat.launchControlFor("LF75200S"));
         auto *ms = const_cast<rom_features::MapSwitchingProfile *>(testCat.mapSwitchingFor("LF75200S"));
-        assert(dl && ms && ms->maps == 2);
-        auto stock = makeSyntheticStock(rom_features::kWrx2MbSize, "LF75200S", dl, nullptr, nullptr, ms);
+        assert(dl && lc && ms && ms->maps == 2);
+        auto stock = makeSyntheticStock(rom_features::kWrx2MbSize, "LF75200S", dl, lc, nullptr, ms);
         const std::string sha = rom_features::detail::sha256Hex(
             stock.data() + ms->programStart, ms->programEnd - ms->programStart);
         dl->programSha256 = ms->programSha256 = sha;
