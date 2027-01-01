@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "ecu_logger_window.h"
 #include "ecu_log_viewer.h"
+#include "rom_features_dialog.h"
 #include "appearance.h"
 #include "ui_mainwindow.h"
 #include "serial_port_actions.h"
@@ -59,6 +60,8 @@ void MainWindow::menu_action_triggered(QString action)
         set_value();
     if (action == "interpolate_horizontal" || action == "interpolate_vertical" || action == "interpolate_bidirectional")
         interpolate_value(action);
+    if (action == "rom_features")
+        show_rom_features_dialog();
 
     // ECU MENU
     if (action == "open_logger")
@@ -713,6 +716,53 @@ void MainWindow::toggle_can_listener()
     }
     if (can_listener_on)
         can_listener();
+}
+
+void MainWindow::show_rom_features_dialog()
+{
+    if (documentDialogActive || workspaceClosing) return;
+    const int index = selected_document();
+    if (index < 0 || index >= ecuCalDefIndex || !ecuCalDef[index] || ecuCalDef[index]->FullRomData.isEmpty())
+    {
+        QMessageBox::information(this, tr("ROM Features"), tr("Open a 2015-2021 WRX ROM file first."));
+        return;
+    }
+
+    int tableToOpen = -1;
+    {
+        QScopedValueRollback<bool> busy(documentDialogActive, true);
+        auto *cal = ecuCalDef[index];
+        RomFeaturesDialog dialog(
+            cal,
+            [this, index](const QByteArray &nextBytes) {
+                if (index < 0 || index >= ecuCalDefIndex || !ecuCalDef[index]) return;
+                ecuCalDef[index]->FullRomData = nextBytes;
+                record_rom_edit(index);
+            },
+            [&tableToOpen](int tableIndex) { tableToOpen = tableIndex; },
+            this);
+        dialog.exec();
+    }
+
+    if (tableToOpen >= 0 && selected_document() == index)
+    {
+        for (int i = 0; i < ui->calibrationDataTreeWidget->topLevelItemCount(); ++i)
+        {
+            auto *folder = ui->calibrationDataTreeWidget->topLevelItem(i);
+            for (int j = 0; j < folder->childCount(); ++j)
+            {
+                auto *item = folder->child(j);
+                bool ok = false;
+                if (item->text(1).toInt(&ok) == tableToOpen && ok)
+                {
+                    folder->setExpanded(true);
+                    ui->calibrationDataTreeWidget->setCurrentItem(item);
+                    calibration_data_treewidget_item_selected(item);
+                    return;
+                }
+            }
+        }
+    }
 }
 
 void MainWindow::show_dtc_window()

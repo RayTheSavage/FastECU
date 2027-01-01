@@ -1,4 +1,5 @@
 #include "rom_checksum_profile.h"
+#include "rom_features_integration.h"
 #include "mainwindow.h"
 #include "ecu_logger_window.h"
 #include <QPushButton>
@@ -1199,6 +1200,26 @@ int MainWindow::start_ecu_operations(QString cmd_type)
 
     const int writeDocument = selected_document();
 
+    if ((cmd_type == "write" || cmd_type == "test_write") &&
+        writeDocument >= 0 && writeDocument < ecuCalDefIndex && ecuCalDef[writeDocument])
+    {
+        const auto featureStatus = rom_features_qt::inspectDocument(*ecuCalDef[writeDocument]);
+        if (featureStatus.anyDamaged())
+        {
+            QMessageBox::warning(this, tr("ROM Features"),
+                QString::fromStdString(rom_features::damagedMessage(featureStatus)));
+            return 0;
+        }
+        if (cmd_type == "write" && featureStatus.anyActive())
+        {
+            const QString summary = QString::fromStdString(rom_features::activeProofSummary(featureStatus));
+            if (QMessageBox::warning(this, tr("ROM Features Warning"),
+                    summary + tr("\n\nContinue writing this ROM to the ECU?"),
+                    QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+                return 0;
+        }
+    }
+
     QComboBox *serial_port_list = ui->toolBar->findChild<QComboBox*>("serial_port_list");
     if (serial_port_list->currentText() == "")
     {
@@ -1870,9 +1891,15 @@ void MainWindow::refresh_document_views(int index, bool bytesChanged)
 {
     if (index < 0 || index >= ecuCalDefIndex) return;
     auto *cal = ecuCalDef[index];
+    bool featureTablesChanged = false;
     if (bytesChanged)
     {
-        fileActions->refresh_calibration_values(cal, cal->documentHistory.changedFirst, cal->documentHistory.changedEnd);
+        featureTablesChanged = rom_features_qt::syncDocumentTables(fileActions, cal);
+        if (featureTablesChanged) close_document_feature_maps(index);
+        fileActions->refresh_calibration_values(
+            cal,
+            featureTablesChanged ? 0 : cal->documentHistory.changedFirst,
+            featureTablesChanged ? -1 : cal->documentHistory.changedEnd);
         fileActions->refresh_document_checksum(*cal);
     }
     for (auto *window : ui->mdiArea->subWindowList())
@@ -1898,6 +1925,8 @@ void MainWindow::refresh_document_views(int index, bool bytesChanged)
     }
     if (selected_document() == index)
     {
+        if (featureTablesChanged)
+            calibrationTreeWidget->buildCalibrationDataTree(ui->calibrationDataTreeWidget, cal);
         CalibrationTreeWidget::refreshModifiedMaps(ui->calibrationDataTreeWidget, cal);
         CalibrationTreeWidget::refreshChecksumStatus(ui->calibrationDataTreeWidget, cal);
         if (bytesChanged) update_protocol_info(index);
@@ -2022,6 +2051,26 @@ void MainWindow::close_document_maps(int index)
             window->close();
         }
     for (auto &visible : ecuCalDef[index]->VisibleList) visible = "0";
+}
+
+void MainWindow::close_document_feature_maps(int index)
+{
+    if (index < 0 || index >= ecuCalDefIndex) return;
+    auto *cal = ecuCalDef[index];
+    if (cal->baseMapCount < 0) return;
+    const quint64 id = cal->documentId;
+    for (auto *window : ui->mdiArea->subWindowList())
+        if (window->objectName().section(',', 0, 0).toULongLong() == id)
+        {
+            const int map = window->objectName().section(',', 1, 1).toInt();
+            if (map >= cal->baseMapCount)
+            {
+                disconnect(window, &QObject::destroyed, this, &MainWindow::close_calibration_map);
+                if (window->widget()) disconnect(window->widget(), nullptr, this, nullptr);
+                window->close();
+            }
+        }
+    for (int i = cal->baseMapCount; i < cal->VisibleList.size(); ++i) cal->VisibleList[i] = "0";
 }
 
 void MainWindow::selectable_combobox_item_changed(QString item)

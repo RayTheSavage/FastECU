@@ -323,6 +323,7 @@ private:
     bool save_document(int index, bool saveAs, const QByteArray *rawReadback = nullptr);
     bool confirm_document_close(int index);
     void close_document_maps(int index);
+    void close_document_feature_maps(int index);
     void save_calibration_file();
     void save_calibration_file_as();
     QStringList parse_stringlist_from_expression_string(QString expression, QString x);
@@ -404,6 +405,7 @@ private:
     int simulate_obd();
     void show_dtc_window();
     void show_hex_editor(bool compare = false, bool rawCopy = false);
+    void show_rom_features_dialog();
     void show_subaru_biu_window();
     void show_terminal_window();
     void show_subaru_get_key_window();

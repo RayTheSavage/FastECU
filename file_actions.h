@@ -357,6 +357,9 @@ public:
         int inspectorRejected = 0;
         QStringList inspectorDiagnostics;
         quint64 definitionRevision = 0;
+        int baseMapCount = -1;
+        std::size_t baseInspectorTableCount = 0;
+        QString romFeaturesSignature;
         bool inspectorIdentityValid(const QByteArray &bytes) const {
             return definitionIdentityAddress >= 0 && !definitionIdentityBytes.isEmpty() &&
                 bytes.mid(definitionIdentityAddress, definitionIdentityBytes.size()) == definitionIdentityBytes;

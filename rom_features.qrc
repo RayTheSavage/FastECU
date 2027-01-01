@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/">
+        <file>rom_features/dam-light.json</file>
+        <file>rom_features/launch-control.json</file>
+        <file>rom_features/rolling-launch.json</file>
+        <file>rom_features/map-switching.json</file>
+    </qresource>
+</RCC>

@@ -7,6 +7,7 @@
 
 #include <cstring>
 #include "rom_checksum_profile.h"
+#include "rom_features_integration.h"
 #include "resource_catalog.h"
 
 FileActions::FileActions(QWidget *parent)
@@ -2496,6 +2497,7 @@ FileActions::EcuCalDefStructure *FileActions::open_subaru_rom_file(FileActions::
     }
     //emit LOG_D("QByteArray size = " + ecuCalDef->FullRomData.length(), true, true);
 
+    rom_features_qt::syncDocumentTables(this, ecuCalDef);
     refresh_calibration_values(ecuCalDef);
     return ecuCalDef;
 }

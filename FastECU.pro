@@ -213,6 +213,8 @@ SOURCES += \
     modules/tcu/flash_tcu_subaru_hitachi_m32r_kline.cpp \
     protocol_select.cpp \
     remote_utility/remote_utility.cpp \
+    rom_features_dialog.cpp \
+    rom_features_integration.cpp \
     serial_port/serial_port_actions.cpp \
     serial_port/serial_port_actions_direct.cpp \
     serial_port/websocketiodevice.cpp \
@@ -269,6 +271,9 @@ HEADERS += \
     logbox.h \
     mainwindow.h \
     rom_document_history.h \
+    rom_features_core.h \
+    rom_features_dialog.h \
+    rom_features_integration.h \
     modules/bdm/flash_ecu_subaru_denso_mc68hc16y5_02_bdm.h \
     modules/biu/biu_operations_subaru.h \
     modules/biu/biu_ops_subaru_data.h \
@@ -382,7 +387,8 @@ RESOURCES += \
     hexedit/qhexedit.qrc \
     icons.qrc \
     images.qrc \
-    kernels.qrc
+    kernels.qrc \
+    rom_features.qrc
 
 DISTFILES += \
     LICENSE \
@@ -444,7 +450,12 @@ DISTFILES += \
     kernels/ssmk_tcu_can_sh7055_35.bin \
     kernels/ssmk_tcu_can_sh7058.bin \
     kernels/ssmk_tcu_kline_sh7055.bin \
-    kernels/ssmk_tcu_kline_sh7054.bin
+    kernels/ssmk_tcu_kline_sh7054.bin \
+    rom_features/README.md \
+    rom_features/dam-light.json \
+    rom_features/launch-control.json \
+    rom_features/rolling-launch.json \
+    rom_features/map-switching.json
 
 RC_FILE = fastecu.rc
 
