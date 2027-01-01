@@ -62,7 +62,7 @@ def test_wiring_and_safety_invariants() -> None:
     assert "ERR_NO_FLOW_CONTROL" in win_cpp, "ISO-TP FC timeout on write must not masquerade as async ERR_TIMEOUT"
 
     logger_cpp = read_text("ecu_logger_window.cpp")
-    assert 'port_.contains(QStringLiteral("[Native DVI]"))' in logger_cpp, "Logger fast DVI polling must be scoped to Native DVI"
+    assert 'port_.toStdString().find("[Native DVI]")!=std::string::npos' in logger_cpp, "Logger fast DVI polling must be scoped to Native DVI"
     assert "pollTimer_->start(fastDvi?0:(d->subuds?subudsInterval_:10));" in logger_cpp
 
 

@@ -1612,7 +1612,7 @@ void EcuLoggerWindow::pollOne()
     Reply result=Reply::Waiting;
     if(!cycleClock_.isValid())cycleClock_.start();
     const auto stageStart=cycleClock_.nsecsElapsed();
-    const bool fastDvi=port_.contains(QStringLiteral("[Native DVI]"));
+    const bool fastDvi=port_.toStdString().find("[Native DVI]")!=std::string::npos;
     if(!awaiting_){
         if(!polling_)return;
         busy_=true;if(!fastDvi)updateControls();
