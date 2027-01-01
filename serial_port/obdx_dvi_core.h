@@ -30,11 +30,12 @@ constexpr std::uint8_t kCmdInfo   = 0x22u; // info read (firmware/model) — liv
 constexpr std::uint8_t kCmdReset  = 0x25u; // reset — avoided so USB CDC never re-enumerates
 
 // A real DVI CAN frame never carries more than 4-byte ID + 8-byte payload.
-// Info replies (firmware/model) may be longer, so allow up to 64 bytes when
-// parsing general DVI responses while validating CAN payload bounds separately.
-constexpr std::size_t kMaxCanFrameData = 12u;
-constexpr std::size_t kMaxDviFrameData = 64u;
-constexpr std::size_t kMaxIsoTpPayload = 4095u;
+// Matches RayTuned ObdxDvi.MaxFrameData = 12 so stray ELM ASCII bytes
+// (e.g. '>' = 0x3E = 62) are rejected immediately instead of stalling resync.
+// CmdInfo (0x22) replies may carry up to 31 bytes (still below printable ASCII 0x20).
+constexpr std::size_t kMaxCanFrameData  = 12u;
+constexpr std::size_t kMaxInfoFrameData = 31u;
+constexpr std::size_t kMaxIsoTpPayload  = 4095u;
 
 constexpr std::uint16_t kUsbVendorId  = 0x0483u; // STMicroelectronics Virtual COM Port
 constexpr std::uint16_t kUsbProductId = 0x5740u;
@@ -140,7 +141,7 @@ inline std::optional<CanFrame> recvCan(const DviFrame &frame) {
 // by 1 byte instead of stalling.
 class Parser {
 public:
-    explicit Parser(std::size_t maxData = kMaxDviFrameData) : maxData_(maxData) {}
+    explicit Parser(std::size_t maxData = kMaxCanFrameData) : maxData_(maxData) {}
 
     std::vector<DviFrame> feed(const std::uint8_t *chunk, std::size_t count) {
         if (chunk && count > 0) buf_.insert(buf_.end(), chunk, chunk + count);
@@ -149,7 +150,7 @@ public:
         while (buf_.size() - pos >= 3u) {
             const std::uint8_t cmd = buf_[pos];
             const std::size_t len = buf_[pos + 1u];
-            const std::size_t limit = (cmd == kCmdRecv) ? kMaxCanFrameData : maxData_;
+            const std::size_t limit = (cmd == kCmdInfo) ? kMaxInfoFrameData : maxData_;
             if (len > limit) {
                 ++pos;
                 continue;
