@@ -1210,14 +1210,6 @@ int MainWindow::start_ecu_operations(QString cmd_type)
                 QString::fromStdString(rom_features::damagedMessage(featureStatus)));
             return 0;
         }
-        if (cmd_type == "write" && featureStatus.anyActive())
-        {
-            const QString summary = QString::fromStdString(rom_features::activeProofSummary(featureStatus));
-            if (QMessageBox::warning(this, tr("ROM Features Warning"),
-                    summary + tr("\n\nContinue writing this ROM to the ECU?"),
-                    QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
-                return 0;
-        }
     }
 
     QComboBox *serial_port_list = ui->toolBar->findChild<QComboBox*>("serial_port_list");

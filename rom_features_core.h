@@ -369,7 +369,6 @@ constexpr double kLowestLaunchRpm = 2000.0;
 constexpr double kHighestLaunchRpm = 9000.0;
 constexpr double kLowestPhoneRpm = 2000.0;
 constexpr double kHighestPhoneRpm = 6000.0;
-constexpr const char *kProvenOnCarCalId = "LF9G002T";
 
 enum class FeatureState { Off, On, Damaged };
 
@@ -539,13 +538,6 @@ inline std::string detectWrxCalId(const std::vector<std::uint8_t> &rom) {
     return fallback;
 }
 
-inline std::string faultWarning(bool driven) {
-    return std::string("If the added code has a fault, the engine may stall or not start. ")
-         + "It sleeps while the engine is off, so you should still be able to write another ROM, "
-         + "but nobody has tried that. "
-         + (driven ? "Have your backup ready." : "Test it on a bench ECU first, and have your backup ready.");
-}
-
 // ============================================================================
 // DAM Warning Light
 // ============================================================================
@@ -561,13 +553,6 @@ struct DamLightProfile {
 
     bool supports(const std::string &calId) const {
         return std::find(calIds.begin(), calIds.end(), calId) != calIds.end();
-    }
-
-    std::string triedWarning(const std::string &calId) const {
-        const std::string base = (calId == kProvenOnCarCalId)
-            ? "It has run on one 2020 WRX for a few days, and the check engine light flashed after a start. Nobody has seen low DAM flash it in a car yet."
-            : "It has run on one 2020 WRX. In this ROM it has only run in an emulator, never in a real ECU.";
-        return base + " If the added code has a fault, the engine may stall or not start. Have your backup ready.";
     }
 
     std::string brokenMessage() const {
@@ -834,24 +819,6 @@ struct LaunchCodeProfile {
             ? "This ROM has part of rolling launch in it, but not as expected. Don't write it to a car. Start again from a ROM without it."
             : "This ROM has part of launch control in it, but not as expected. Don't write it to a car. Start again from a ROM without it.";
     }
-    bool isDriven(const std::string &calId) const {
-        return kind == AddedCodeKind::RollingLaunch && calId == kProvenOnCarCalId;
-    }
-    std::string triedWarning(const std::string &calId) const {
-        if (kind == AddedCodeKind::LaunchControl) {
-            return "It has only run in an emulator, never in a real ECU.";
-        }
-        return isDriven(calId)
-            ? "Rolling launch has only run on one 2020 WRX so far."
-            : "Rolling launch has run on one 2020 WRX. In this ROM it has only run in an emulator, never in a real ECU.";
-    }
-    std::string phoneTriedWarning(const std::string &calId) const {
-        return std::string(isDriven(calId) ? "With rolling launch" : "In this ROM")
-             + ", setting the launch rpm from a phone has only run in an emulator, never in a real ECU.";
-    }
-    std::string ifItFails(const std::string &calId) const {
-        return faultWarning(isDriven(calId));
-    }
 
     const CodeParts &partsIn(const std::vector<std::uint8_t> &rom) const {
         if (withPhone.has_value() && !withPhone->calls.empty()) {
@@ -1114,25 +1081,6 @@ struct MapSwitchingProfile {
     }
     std::string brokenMessage() const {
         return "This ROM has map switching from an older version, or only part of it. Don't write it to a car. Start again from a ROM without it.";
-    }
-    bool isDriven(const std::string &calId) const {
-        return !automatic && calId == kProvenOnCarCalId;
-    }
-    std::string triedWarning(const std::string &calId) const {
-        if (automatic) {
-            return "Map switching has run on one 2020 WRX with a manual gearbox. For a CVT it has only run in an emulator, never in a real ECU, and the gearbox's own computer wasn't part of that.";
-        }
-        return isDriven(calId)
-            ? "Map switching has only run on one 2020 WRX so far."
-            : "Map switching has run on one 2020 WRX. In this ROM it has only run in an emulator, never in a real ECU.";
-    }
-    std::string phoneTriedWarning(const std::string &calId) const {
-        return isDriven(calId)
-            ? "Setting the launch rpm from a phone has worked on one 2020 WRX."
-            : "In this ROM, setting the launch rpm from a phone has only run in an emulator, never in a real ECU.";
-    }
-    std::string ifItFails(const std::string &calId) const {
-        return faultWarning(isDriven(calId));
     }
 
     std::uint32_t fromAddr() const {
@@ -1937,35 +1885,6 @@ inline std::vector<std::uint8_t> copyMap(const RomFeatureCatalog &catalog,
     }
     std::vector<std::uint8_t> out = rom;
     applyWritesChecked(out, st.mapSwitching->copyMapWrites(rom, fromMap, toMap));
-    return out;
-}
-
-inline std::string activeProofSummary(const RomFeatureStatus &st) {
-    std::vector<std::string> notes;
-    if (st.activeAdded == AddedCodeKind::MapSwitching && st.mapSwitching) {
-        std::string s = std::string(st.mapSwitching->automatic ? "Map switching is on. " : "Map switching and launch control are on. ")
-                      + st.mapSwitching->triedWarning(st.calId);
-        if (st.phoneRpm && !st.mapSwitching->isDriven(st.calId)) {
-            s += " " + st.mapSwitching->phoneTriedWarning(st.calId);
-        }
-        s += " " + st.mapSwitching->ifItFails(st.calId);
-        notes.push_back(std::move(s));
-    } else if (st.activeAdded == AddedCodeKind::RollingLaunch && st.rollingLaunch) {
-        std::string s = "Rolling launch is on. " + st.rollingLaunch->triedWarning(st.calId);
-        if (st.phoneRpm) s += " " + st.rollingLaunch->phoneTriedWarning(st.calId);
-        s += " " + faultWarning(st.rollingLaunch->isDriven(st.calId) && !st.phoneRpm);
-        notes.push_back(std::move(s));
-    } else if (st.activeAdded == AddedCodeKind::LaunchControl && st.launchControl) {
-        notes.push_back("Launch control is on. " + st.launchControl->triedWarning(st.calId) + " " + st.launchControl->ifItFails(st.calId));
-    }
-    if (st.damLightState == FeatureState::On && st.damLight) {
-        notes.push_back("The DAM warning light is on. " + st.damLight->triedWarning(st.calId));
-    }
-    std::string out;
-    for (std::size_t i = 0; i < notes.size(); ++i) {
-        if (i > 0) out += "\n\n";
-        out += notes[i];
-    }
     return out;
 }
 

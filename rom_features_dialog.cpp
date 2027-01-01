@@ -83,12 +83,11 @@ QSpinBox *makeRpmSpinBox(double currentRpm, double maxRpm, QWidget *parent = nul
     return spin;
 }
 
-QString phoneRpmNote(bool perMap, const QString &triedText) {
-    return QObject::tr("A phone app that supports it can set another launch RPM%1, from %2 to %3 rpm, without reflashing the ROM. %4")
+QString phoneRpmNote(bool perMap) {
+    return QObject::tr("A phone app that supports it can set another launch RPM%1, from %2 to %3 rpm, without reflashing the ROM.")
         .arg(perMap ? QObject::tr(" for each map") : QString())
         .arg(static_cast<int>(rom_features::kLowestPhoneRpm))
-        .arg(static_cast<int>(rom_features::kHighestPhoneRpm))
-        .arg(triedText);
+        .arg(static_cast<int>(rom_features::kHighestPhoneRpm));
 }
 
 QWidget *makeTabContainer(QWidget *tab, QVBoxLayout **outLayout) {
@@ -259,7 +258,6 @@ void RomFeaturesDialog::rebuildMapSwitchingTab(QWidget *tab,
         how.append({tr("Flat-foot shift"), tr("While driving, keep the pedal down and press the clutch to shift.")});
     }
     lay->addWidget(makeInTheCarBox(how, content));
-    lay->addWidget(makeWarningBox(QString::fromStdString(m.triedWarning(st.calId) + " " + m.ifItFails(st.calId)), content));
 
     const bool isOn = (st.activeAdded == rom_features::AddedCodeKind::MapSwitching);
     if (!isOn) {
@@ -307,7 +305,7 @@ void RomFeaturesDialog::rebuildMapSwitchingTab(QWidget *tab,
             phoneCheck = new QCheckBox(tr("Let a phone set the launch RPM"), content);
             phoneCheck->setChecked(st.phoneRpm);
             lay->addWidget(phoneCheck);
-            lay->addWidget(makeWrappedLabel(phoneRpmNote(true, QString::fromStdString(m.phoneTriedWarning(st.calId))), content));
+            lay->addWidget(makeWrappedLabel(phoneRpmNote(true), content));
         }
 
         auto *btnRow = new QHBoxLayout();
@@ -375,7 +373,7 @@ void RomFeaturesDialog::rebuildMapSwitchingTab(QWidget *tab,
             });
             lay->addWidget(upgradeBtn, 0, Qt::AlignLeft);
         } else {
-            lay->addWidget(makeWrappedLabel(phoneRpmNote(true, QString::fromStdString(m.phoneTriedWarning(st.calId))), content));
+            lay->addWidget(makeWrappedLabel(phoneRpmNote(true), content));
         }
     }
 
@@ -449,9 +447,6 @@ void RomFeaturesDialog::rebuildRollingLaunchTab(QWidget *tab,
         {tr("Launch"), tr("Stopped, clutch in, pedal flat. Holds launch RPM and pulls timing to build boost.")},
         {tr("Flat-foot shift"), tr("If enabled: while driving, keep the pedal flat and press the clutch to shift.")},
     }, content));
-    lay->addWidget(makeWarningBox(QString::fromStdString(rl.triedWarning(st.calId) +
-        " It cuts all four cylinders at once while in gear, so it jerks; that is hard on the clutch, gearbox and axles. " +
-        rl.ifItFails(st.calId)), content));
 
     const bool isOn = (st.activeAdded == rom_features::AddedCodeKind::RollingLaunch);
     if (!isOn) {
@@ -492,7 +487,7 @@ void RomFeaturesDialog::rebuildRollingLaunchTab(QWidget *tab,
         phoneCheck = new QCheckBox(tr("Let a phone set the launch RPM"), content);
         phoneCheck->setChecked(st.phoneRpm);
         lay->addWidget(phoneCheck);
-        lay->addWidget(makeWrappedLabel(phoneRpmNote(false, QString::fromStdString(rl.phoneTriedWarning(st.calId))), content));
+        lay->addWidget(makeWrappedLabel(phoneRpmNote(false), content));
     }
 
     if (!isOn) {
@@ -558,7 +553,6 @@ void RomFeaturesDialog::rebuildLaunchControlTab(QWidget *tab,
         {tr("Launch"), tr("Stopped, clutch in, pedal flat. Release the clutch to launch.")},
         {tr("Flat-foot shift"), tr("If enabled: while driving, keep the pedal flat and press the clutch to change gear.")},
     }, content));
-    lay->addWidget(makeWarningBox(QString::fromStdString(lc.triedWarning(st.calId) + " It adds very little code. " + lc.ifItFails(st.calId)), content));
 
     const bool isOn = (st.activeAdded == rom_features::AddedCodeKind::LaunchControl);
     if (!isOn) {
@@ -643,14 +637,12 @@ void RomFeaturesDialog::rebuildDamLightTab(QWidget *tab,
         return;
     }
 
-    const auto &dl = *st.damLight;
     lay->addWidget(makeWrappedLabel(tr("Flashes the check engine light while DAM is under 1.00, so you know the engine has knocked without watching a log. Can be combined with Map Switching, Rolling Launch, or Launch Control."), content));
     lay->addWidget(makeInTheCarBox({
         {tr("Flashing"), tr("DAM is under 1.00. Lift off and check a log for knock. Stops flashing once DAM returns to 1.00.")},
         {tr("On startup"), tr("Flashes three times once the engine starts to confirm it is working.")},
         {tr("Misfire"), tr("The ECU also flashes the CEL for a severe misfire. Lift off and check for DTCs; low DAM does not store a code.")},
     }, content));
-    lay->addWidget(makeWarningBox(QString::fromStdString(dl.triedWarning(st.calId)), content));
 
     const bool isOn = (st.damLightState == rom_features::FeatureState::On);
     if (!isOn) {

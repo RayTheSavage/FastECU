@@ -136,7 +136,6 @@ def check_wiring() -> None:
     assert "rom_features_qt::syncDocumentTables(fileActions, cal)" in main_cpp
     assert "close_document_feature_maps(index)" in main_cpp
     assert "featureStatus.anyDamaged()" in main_cpp
-    assert "featureStatus.anyActive()" in main_cpp
     # Ensure write safety check sits after protocolIndex so lifecycle_test.py slice is unchanged.
     s_start = main_cpp.index("int MainWindow::start_ecu_operations(")
     s_proto = main_cpp.index("    const int protocolIndex", s_start)
