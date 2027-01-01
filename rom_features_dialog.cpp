@@ -83,13 +83,6 @@ QSpinBox *makeRpmSpinBox(double currentRpm, double maxRpm, QWidget *parent = nul
     return spin;
 }
 
-QString phoneRpmNote(bool perMap) {
-    return QObject::tr("A phone app that supports it can set another launch RPM%1, from %2 to %3 rpm, without reflashing the ROM.")
-        .arg(perMap ? QObject::tr(" for each map") : QString())
-        .arg(static_cast<int>(rom_features::kLowestPhoneRpm))
-        .arg(static_cast<int>(rom_features::kHighestPhoneRpm));
-}
-
 QWidget *makeTabContainer(QWidget *tab, QVBoxLayout **outLayout) {
     if (tab->layout()) {
         clearLayout(tab->layout());
@@ -199,13 +192,9 @@ void RomFeaturesDialog::rebuildUi() {
 
     QStringList activeNames;
     if (st.activeAdded == rom_features::AddedCodeKind::MapSwitching) {
-        QString s = tr("Map Switching (%1 maps)").arg(st.mapSwitching->maps);
-        if (st.phoneRpm) s += tr(" + Phone Launch RPM");
-        activeNames << s;
+        activeNames << tr("Map Switching (%1 maps)").arg(st.mapSwitching->maps);
     } else if (st.activeAdded == rom_features::AddedCodeKind::RollingLaunch) {
-        QString s = tr("Rolling Launch");
-        if (st.phoneRpm) s += tr(" + Phone Launch RPM");
-        activeNames << s;
+        activeNames << tr("Rolling Launch");
     } else if (st.activeAdded == rom_features::AddedCodeKind::LaunchControl) {
         activeNames << tr("Launch Control");
     }
@@ -244,14 +233,14 @@ void RomFeaturesDialog::rebuildMapSwitchingTab(QWidget *tab,
     const QString intro = m.automatic
         ? tr("Puts %1 maps in the ECU so you can switch between them from the driver's seat. This is the CVT version. %2")
               .arg(m.maps).arg(QString::fromStdString(m.noLaunchMessage()))
-        : tr("Puts %1 maps in the ECU so you can switch between them from the driver's seat. Includes boost-building launch control, flat-foot shift, optional rolling launch, and optional phone launch RPM.")
+        : tr("Puts %1 maps in the ECU so you can switch between them from the driver's seat. Includes boost-building launch control, flat-foot shift, and optional rolling launch.")
               .arg(m.maps);
     lay->addWidget(makeWrappedLabel(intro, content));
 
     QList<QPair<QString, QString>> how;
     how.append({tr("Change map"), tr("Stopped, engine running, foot off the gas: hold cruise Cancel. The tachometer jumps to the new map number (1,000 rpm = Map 1, 2,000 = Map 2%1).")
                                       .arg(m.maps > 2 ? tr(", etc.") : QString())});
-    how.append({tr("Check map"), tr("Tap cruise Cancel while stopped. Always starts on Map 1 unless 'Start on the last map used' is enabled.")});
+    how.append({tr("Check map"), tr("Tap cruise Cancel while stopped. The car starts on the last map used, and the tachometer shows the active map on startup.")});
     if (!m.automatic) {
         how.append({tr("Launch"), tr("Stopped, clutch in, pedal flat. Holds launch RPM and pulls timing to build boost.")});
         how.append({tr("Rolling launch"), tr("When enabled: in gear between 25 and 110 mph, hold Cancel and floor it to build boost, then release Cancel. Ends automatically after 5 s.")});
@@ -278,7 +267,6 @@ void RomFeaturesDialog::rebuildMapSwitchingTab(QWidget *tab,
 
         QSpinBox *rpmSpin = nullptr;
         QCheckBox *rollingCheck = nullptr;
-        QCheckBox *phoneCheck = nullptr;
         if (!m.automatic && st.launchControl) {
             const double curRpm = (st.activeAdded == rom_features::AddedCodeKind::RollingLaunch && st.rollingLaunch)
                 ? st.rollingLaunch->readLaunch(rom).rpm
@@ -297,28 +285,16 @@ void RomFeaturesDialog::rebuildMapSwitchingTab(QWidget *tab,
             lay->addWidget(rollingCheck);
         }
 
-        auto *lastMapCheck = new QCheckBox(tr("Start on the last map used"), content);
-        lay->addWidget(lastMapCheck);
-        lay->addWidget(makeWrappedLabel(tr("If ticked, the tachometer shows the active map on every start. Verify it after changing fuel."), content));
-
-        if (m.canHavePhone()) {
-            phoneCheck = new QCheckBox(tr("Let a phone set the launch RPM"), content);
-            phoneCheck->setChecked(st.phoneRpm);
-            lay->addWidget(phoneCheck);
-            lay->addWidget(makeWrappedLabel(phoneRpmNote(true), content));
-        }
-
+        const bool autoPhone = m.canHavePhone();
         auto *btnRow = new QHBoxLayout();
         auto *turnOnBtn = new QPushButton(tr("Turn On Map Switching"), content);
         turnOnBtn->setDefault(true);
-        connect(turnOnBtn, &QPushButton::clicked, this, [this, rpmSpin, rollingCheck, lastMapCheck, phoneCheck]() {
+        connect(turnOnBtn, &QPushButton::clicked, this, [this, rpmSpin, rollingCheck, autoPhone]() {
             const std::optional<double> rpm = rpmSpin ? std::optional<double>(rpmSpin->value()) : std::nullopt;
             const std::optional<bool> roll = rollingCheck ? std::optional<bool>(rollingCheck->isChecked()) : std::nullopt;
-            const bool lastMap = lastMapCheck->isChecked();
-            const std::optional<bool> phone = phoneCheck ? std::optional<bool>(phoneCheck->isChecked()) : std::nullopt;
-            runAction([this, rpm, roll, lastMap, phone]() {
+            runAction([this, rpm, roll, autoPhone]() {
                 return rom_features::setMapSwitching(rom_features_qt::catalog(), rom_features_qt::toBytes(cal_->FullRomData),
-                                                     true, rpm, roll, lastMap, phone);
+                                                     true, rpm, roll, true, autoPhone);
             });
         });
         btnRow->addWidget(turnOnBtn);
@@ -342,39 +318,6 @@ void RomFeaturesDialog::rebuildMapSwitchingTab(QWidget *tab,
             });
         });
         lay->addWidget(rollCheck);
-    }
-
-    auto *lastMapCheck = new QCheckBox(tr("Start on the last map used"), content);
-    lastMapCheck->setChecked(st.startOnLastMap);
-    connect(lastMapCheck, &QCheckBox::clicked, this, [this](bool checked) {
-        runAction([this, checked]() {
-            return rom_features::setStartOnLastMap(rom_features_qt::catalog(), rom_features_qt::toBytes(cal_->FullRomData), checked);
-        });
-    });
-    lay->addWidget(lastMapCheck);
-
-    if (m.canHavePhone()) {
-        auto *phoneCheck = new QCheckBox(tr("Let a phone set the launch RPM"), content);
-        phoneCheck->setChecked(st.phoneRpm);
-        connect(phoneCheck, &QCheckBox::clicked, this, [this](bool checked) {
-            runAction([this, checked]() {
-                return rom_features::setPhoneRpm(rom_features_qt::catalog(), rom_features_qt::toBytes(cal_->FullRomData), checked);
-            });
-        });
-        lay->addWidget(phoneCheck);
-
-        if (st.onePhoneRpm) {
-            lay->addWidget(makeWrappedLabel(tr("This ROM uses an older phone-RPM layout with one shared launch RPM for all maps. You can upgrade it so each map has its own."), content));
-            auto *upgradeBtn = new QPushButton(tr("Upgrade to per-map phone launch RPM"), content);
-            connect(upgradeBtn, &QPushButton::clicked, this, [this]() {
-                runAction([this]() {
-                    return rom_features::setPhoneRpm(rom_features_qt::catalog(), rom_features_qt::toBytes(cal_->FullRomData), true);
-                });
-            });
-            lay->addWidget(upgradeBtn, 0, Qt::AlignLeft);
-        } else {
-            lay->addWidget(makeWrappedLabel(phoneRpmNote(true), content));
-        }
     }
 
     // Copy map row
@@ -440,7 +383,7 @@ void RomFeaturesDialog::rebuildRollingLaunchTab(QWidget *tab,
     }
 
     const auto &rl = *st.rollingLaunch;
-    lay->addWidget(makeWrappedLabel(tr("Builds boost while moving, then releases full power. Includes boost-building launch control, flat-foot shift, and optional phone launch RPM. Manual gearbox only."), content));
+    lay->addWidget(makeWrappedLabel(tr("Builds boost while moving, then releases full power. Includes boost-building launch control and flat-foot shift. Manual gearbox only."), content));
     lay->addWidget(makeInTheCarBox({
         {tr("Rolling launch"), tr("In gear between 25 and 110 mph, hold cruise Cancel and floor it. Holds RPM and builds boost until you release Cancel.")},
         {tr("Auto-exit"), tr("Ends when you brake, press the clutch, lift off, or after 5 seconds (full power returns immediately). Release Cancel before using again.")},
@@ -482,14 +425,6 @@ void RomFeaturesDialog::rebuildRollingLaunchTab(QWidget *tab,
     ffsRow->addStretch(1);
     lay->addLayout(ffsRow);
 
-    QCheckBox *phoneCheck = nullptr;
-    if (rl.canHavePhone()) {
-        phoneCheck = new QCheckBox(tr("Let a phone set the launch RPM"), content);
-        phoneCheck->setChecked(st.phoneRpm);
-        lay->addWidget(phoneCheck);
-        lay->addWidget(makeWrappedLabel(phoneRpmNote(false), content));
-    }
-
     if (!isOn) {
         QString note = tr("Boost targets, speed windows and time limits appear in the Rolling Launch folder once turned on.");
         if (st.activeAdded == rom_features::AddedCodeKind::LaunchControl) {
@@ -500,17 +435,17 @@ void RomFeaturesDialog::rebuildRollingLaunchTab(QWidget *tab,
         lay->addWidget(makeWrappedLabel(tr("Rolling launch is ON. Additional settings are in the Rolling Launch folder in the calibration tree."), content, true));
     }
 
+    const bool autoPhone = rl.canHavePhone();
     auto *btnRow = new QHBoxLayout();
     auto *applyBtn = new QPushButton(isOn ? tr("Apply Settings") : tr("Turn On Rolling Launch"), content);
     applyBtn->setDefault(true);
-    connect(applyBtn, &QPushButton::clicked, this, [this, rpmSpin, ffsCheck, ffsSpin, phoneCheck]() {
+    connect(applyBtn, &QPushButton::clicked, this, [this, rpmSpin, ffsCheck, ffsSpin, autoPhone]() {
         rom_features::LaunchSettings s;
         s.rpm = rpmSpin->value();
         if (ffsCheck->isChecked()) s.flatFootRpm = ffsSpin->value();
-        const std::optional<bool> phone = phoneCheck ? std::optional<bool>(phoneCheck->isChecked()) : std::nullopt;
-        runAction([this, s, phone]() {
+        runAction([this, s, autoPhone]() {
             return rom_features::setLaunchFeature(rom_features_qt::catalog(), rom_features_qt::toBytes(cal_->FullRomData),
-                                                  rom_features::AddedCodeKind::RollingLaunch, s, phone);
+                                                  rom_features::AddedCodeKind::RollingLaunch, s, autoPhone);
         });
     });
     btnRow->addWidget(applyBtn);
